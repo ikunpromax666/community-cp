@@ -6,6 +6,7 @@ import com.community.communitycp.common.core.ResultCode;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSourceResolvable;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.validation.BindException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -114,6 +115,18 @@ public class GlobalExceptionHandler {
     public Result<Void> handleNoResourceFound(NoResourceFoundException e) {
         log.warn("资源不存在：{}", e.getResourcePath());
         return Result.fail(ResultCode.NOT_FOUND.getCode(), ResultCode.NOT_FOUND.getMessage());
+    }
+
+    /**
+     * 唯一索引冲突兜底。
+     * <p>
+     * 查重和插入之间存在并发窗口（两个请求同时通过查重），
+     * 或查重时漏掉了已逻辑删除的记录，最终都会在这里撞上一次。
+     */
+    @ExceptionHandler(DuplicateKeyException.class)
+    public Result<Void> handleDuplicateKey(DuplicateKeyException e) {
+        log.warn("唯一索引冲突：{}", e.getMostSpecificCause().getMessage());
+        return Result.fail(ResultCode.DATA_CONFLICT);
     }
 
     /**

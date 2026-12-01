@@ -51,15 +51,12 @@ public class AdminDoctorServiceImpl implements AdminDoctorService {
     @Transactional(rollbackFor = Exception.class)
     public AdminAddDoctorVO addDoctor(AdminAddDoctorDTO dto) {
         // 1. 唯一性校验：username / phone 在库里都有唯一索引，先查一次是为了给出明确的错误码
-        Long usernameCount = userMapper.selectCount(
-                new LambdaQueryWrapper<User>().eq(User::getUsername, dto.getUsername()));
-        if (usernameCount > 0) {
+        //    必须查「包含已注销账号」，否则已删用户的用户名/手机号会被误判为可用，insert 时撞唯一索引变 500
+        if (userMapper.selectByUsernameIncludeDeleted(dto.getUsername()) != null) {
             throw new BizException(ResultCode.USERNAME_EXISTS);
         }
 
-        Long phoneCount = userMapper.selectCount(
-                new LambdaQueryWrapper<User>().eq(User::getPhone, dto.getPhone()));
-        if (phoneCount > 0) {
+        if (userMapper.selectByPhoneIncludeDeleted(dto.getPhone()) != null) {
             throw new BizException(ResultCode.PHONE_EXISTS);
         }
 

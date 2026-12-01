@@ -12,6 +12,8 @@ import com.community.communitycp.common.redis.RedisService;
 import com.community.communitycp.common.util.JwtUtil;
 import com.community.communitycp.common.util.PasswordUtil;
 import com.community.communitycp.common.web.UserContext;
+import com.community.communitycp.doctor.entity.Doctor;
+import com.community.communitycp.doctor.mapper.DoctorMapper;
 import com.community.communitycp.user.dto.*;
 import com.community.communitycp.user.entity.User;
 import com.community.communitycp.user.mapper.UserMapper;
@@ -35,6 +37,7 @@ public class UserServiceImpl implements UserService {
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final UserMapper userMapper;
+    private final DoctorMapper doctorMapper;
     private final JwtUtil JwtUtil;
     private final RedisService redisService;
 
@@ -44,8 +47,10 @@ public class UserServiceImpl implements UserService {
     @Value("${community.jwt.expire}")
     private Long jwtExpire;
 
-    public UserServiceImpl(UserMapper userMapper, JwtUtil JwtUtil, RedisService redisService) {
+    public UserServiceImpl(UserMapper userMapper, DoctorMapper doctorMapper,
+                           JwtUtil JwtUtil, RedisService redisService) {
         this.userMapper = userMapper;
+        this.doctorMapper = doctorMapper;
         this.JwtUtil = JwtUtil;
         this.redisService = redisService;
     }
@@ -53,18 +58,12 @@ public class UserServiceImpl implements UserService {
     @Override
     public Result register(RegisterDTO registerDTO) {
 
-        //校验用户名是否已存在
-        User existUser = userMapper.selectOne(
-                new LambdaQueryWrapper<User>().eq(User::getUsername, registerDTO.getUsername())
-        );
-        if (existUser != null) {
+        //校验用户名是否已存在（包含已注销账号：唯一索引不区分 is_deleted，被占着就插不进去）
+        if (userMapper.selectByUsernameIncludeDeleted(registerDTO.getUsername()) != null) {
             return Result.fail(ResultCode.USERNAME_EXISTS);
         }
-        //校验手机号是否已注册
-        User existPhone = userMapper.selectOne(
-                new LambdaQueryWrapper<User>().eq(User::getPhone, registerDTO.getPhone())
-        );
-        if (existPhone != null) {
+        //校验手机号是否已注册（同上，包含已注销账号）
+        if (userMapper.selectByPhoneIncludeDeleted(registerDTO.getPhone()) != null) {
             return Result.fail(ResultCode.PHONE_EXISTS);
         }
 
@@ -204,7 +203,7 @@ public class UserServiceImpl implements UserService {
         }
 
         //校验用户是否已认证
-        if (user.getIsAuth() == 1) {
+        if (Integer.valueOf(1).equals(user.getIsAuth())) {
             return Result.fail(ResultCode.USER_AUTHED);
         }
 
@@ -214,6 +213,9 @@ public class UserServiceImpl implements UserService {
         user.setIsAuth(1);
         user.setRealName(authDTO.getRealName());
         userMapper.updateById(user);
+
+        // 实名会改变 realName，患者端医生详情/列表有缓存，必须失效，否则最长 12 分钟仍是旧值
+        clearDoctorCacheIfNeeded(user);
 
         return Result.success();
     }
@@ -231,10 +233,9 @@ public class UserServiceImpl implements UserService {
             return Result.fail(ResultCode.USER_NOT_FOUND);
         }
 
-        //校验手机号是否已存在
+        //校验手机号是否已存在（包含已注销账号：唯一索引不区分 is_deleted）
         if (upProfileDTO.getPhone() != null) {
-            User existingUser = userMapper.selectOne(
-                    new LambdaQueryWrapper<User>().eq(User::getPhone, upProfileDTO.getPhone()));
+            User existingUser = userMapper.selectByPhoneIncludeDeleted(upProfileDTO.getPhone());
             if (existingUser != null && !existingUser.getId().equals(userId)) {
                 return Result.fail(ResultCode.PHONE_EXISTS);
             }
@@ -246,7 +247,27 @@ public class UserServiceImpl implements UserService {
             user.setPhone(upProfileDTO.getPhone());
         }
         userMapper.updateById(user);
+
+        // 头像会展示在患者端医生详情/列表，缓存必须失效
+        clearDoctorCacheIfNeeded(user);
+
         return Result.success();
+    }
+
+    /**
+     * 用户信息（realName / avatar）被医生相关接口缓存，改动后要清掉，否则患者端最长 12 分钟看到旧数据
+     */
+    private void clearDoctorCacheIfNeeded(User user) {
+        if (user.getRole() == null || user.getRole() != UserRoleConstant.DOCTOR) {
+            return;
+        }
+        Doctor doctor = doctorMapper.selectOne(
+                new LambdaQueryWrapper<Doctor>().eq(Doctor::getUserId, user.getId()));
+        if (doctor == null) {
+            return;
+        }
+        redisService.delete(RedisKeyConstant.doctorDetailKey(user.getId()));
+        redisService.deleteByPrefix(RedisKeyConstant.doctorDeptPrefix(doctor.getDeptId()));
     }
 
     @Override

@@ -122,10 +122,10 @@ public class AdminPatientServiceImpl implements AdminPatientService {
         }
 
         // 2. 改手机号要先查唯一性（phone 列有唯一索引，先查给出明确错误码）
+        //    必须包含已注销账号，否则查重通过、insert/update 时撞唯一索引变 500
         if (dto.getPhone() != null && !dto.getPhone().equals(user.getPhone())) {
-            Long dup = userMapper.selectCount(
-                    new LambdaQueryWrapper<User>().eq(User::getPhone, dto.getPhone()));
-            if (dup > 0) {
+            User dup = userMapper.selectByPhoneIncludeDeleted(dto.getPhone());
+            if (dup != null) {
                 throw new BizException(ResultCode.PHONE_EXISTS);
             }
         }

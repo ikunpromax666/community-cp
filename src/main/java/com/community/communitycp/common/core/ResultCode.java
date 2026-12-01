@@ -32,6 +32,7 @@ public enum ResultCode {
     TOKEN_KICKED_OUT(1007, "账号已在其他设备登录，请重新登录"),
     USER_AUTHED(1008, "用户已认证"),
     PASSWORD_NOT_MATCH(1009, "新密码与确认密码不一致"),
+    DATA_CONFLICT(1010, "用户名或手机号已被占用（可能属于已注销账号）"),
     OLD_PASSWORD_ERROR(1011, "旧密码错误"),
 
     // ===== 医生模块 2xxx =====
