@@ -26,4 +26,14 @@ public interface UserMapper extends BaseMapper<User> {
      */
     @Select("SELECT id, username, phone, is_deleted FROM `user` WHERE phone = #{phone} LIMIT 1")
     User selectByPhoneIncludeDeleted(@Param("phone") String phone);
+
+    /**
+     * 按身份证号查用户，**包含已逻辑删除的记录**。
+     * <p>
+     * 一张身份证只能被一个账号实名，已注销账号同样占着这个号码（uk_id_card 不区分 is_deleted）。
+     *
+     * @return 该身份证号是否已被占用（含已注销），null 表示可用
+     */
+    @Select("SELECT id, username, id_card, is_deleted FROM `user` WHERE id_card = #{idCard} LIMIT 1")
+    User selectByIdCardIncludeDeleted(@Param("idCard") String idCard);
 }

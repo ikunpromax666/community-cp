@@ -22,6 +22,7 @@ import com.community.communitycp.user.vo.LoginVO;
 import com.community.communitycp.user.vo.UserVO;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.time.format.DateTimeFormatter;
@@ -207,12 +208,23 @@ public class UserServiceImpl implements UserService {
             return Result.fail(ResultCode.USER_AUTHED);
         }
 
+        //一张身份证只能实名一个账号（含已注销账号占用的号码，uk_id_card 不区分 is_deleted）
+        User idCardOwner = userMapper.selectByIdCardIncludeDeleted(authDTO.getIdCard());
+        if (idCardOwner != null && !idCardOwner.getId().equals(userId)) {
+            return Result.fail(ResultCode.ID_CARD_EXISTS);
+        }
+
         //实名存入数据库
 
         user.setIdCard(authDTO.getIdCard());
         user.setIsAuth(1);
         user.setRealName(authDTO.getRealName());
-        userMapper.updateById(user);
+        try {
+            userMapper.updateById(user);
+        } catch (DuplicateKeyException e) {
+            // 并发兜底：两个账号同时提交同一张身份证，先落库的赢，后到的撞唯一索引
+            return Result.fail(ResultCode.ID_CARD_EXISTS);
+        }
 
         // 实名会改变 realName，患者端医生详情/列表有缓存，必须失效，否则最长 12 分钟仍是旧值
         clearDoctorCacheIfNeeded(user);
