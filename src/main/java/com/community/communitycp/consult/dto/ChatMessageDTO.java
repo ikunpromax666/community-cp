@@ -1,5 +1,7 @@
 package com.community.communitycp.consult.dto;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -24,6 +26,8 @@ public class ChatMessageDTO {
 
     /** 1 文本 2 图片 */
     @NotNull(message = "消息类型不能为空")
+    @Min(value = 1, message = "消息类型只能是1或2")
+    @Max(value = 2, message = "消息类型只能是1或2")
     private Integer msgType;
 
     /** 文本内容 或 图片 URL */

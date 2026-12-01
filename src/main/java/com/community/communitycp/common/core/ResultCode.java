@@ -38,6 +38,7 @@ public enum ResultCode {
     DOCTOR_NOT_FOUND(201, "医生不存在"),
     DOCTOR_OFFLINE(202, "医生当前不在线"),
     DOCTOR_BUSY(203, "医生正在问诊中，请稍后再试"),
+    DOCTOR_HAS_ACTIVE_ORDER(204, "医生存在进行中的订单，暂不能删除"),
 
     // ===== 订单模块 3xxx =====
     ORDER_NOT_FOUND(301, "订单不存在"),
@@ -58,13 +59,17 @@ public enum ResultCode {
 
 
     DEPT_NOT_FOUND(1501, "科室不存在"),
+    DEPT_NAME_EXISTS(1502, "科室名称已存在"),
+    DEPT_HAS_DOCTOR(1503, "科室下有医生关联，不能删除"),
     FILE_UPLOAD_ERROR(1601, "文件上传失败"),
     CONSULTATION_ORDER_STATUS_ERROR(1602, "问诊订单状态异常"),
     PRESCRIPTION_NOT_FOUND(1603, "处方不存在"),
     MESSAGE_NOT_FOUND(1604, "消息不存在"),
     REVIEW_SUBMITTED(1605, "该订单已评价"),
     REVIEW_NOT_FOUND(1606, "评价不存在"),
-    PATIENT_NOT_FOUND(1607, "患者不存在");
+    PATIENT_NOT_FOUND(1101, "患者不存在"),
+    PATIENT_HAS_ACTIVE_ORDER(1102, "患者存在进行中的订单，暂不能删除"),
+    USER_EXISTS(1608, "用户已存在");
 
 
     private final Integer code;

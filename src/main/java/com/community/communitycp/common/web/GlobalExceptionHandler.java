@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.stream.Collectors;
 
@@ -104,6 +105,15 @@ public class GlobalExceptionHandler {
         String message = "参数格式错误：" + e.getName();
         log.warn("参数类型不匹配：{}", message);
         return Result.fail(ResultCode.PARAM_ERROR.getCode(), message);
+    }
+
+    /**
+     * 路径不存在（含静态资源兜底），避免被兜底的 Exception 处理器吞成 500
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public Result<Void> handleNoResourceFound(NoResourceFoundException e) {
+        log.warn("资源不存在：{}", e.getResourcePath());
+        return Result.fail(ResultCode.NOT_FOUND.getCode(), ResultCode.NOT_FOUND.getMessage());
     }
 
     /**

@@ -21,11 +21,11 @@ public class PrescriptionDTO {
 
     @Schema(description = "处方")
     @Size(max = 200, message = "处方不能超过200个字符")
-    @NotBlank(message = "处方不能为空不能为空")
+    @NotBlank(message = "处方不能为空")
     private String advice;
 
     @Schema(description = "药品信息")
-    @NotBlank(message = "药品信息不能为空不能为空")
+    @NotBlank(message = "药品信息不能为空")
     @Size(max = 200, message = "药品信息不能超过200个字符")
     private String drugInfo;
 }

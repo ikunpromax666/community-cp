@@ -16,5 +16,6 @@ public class ConsultFormDTO {
     private String symptom;
 
     @Schema(description = "图片URL")
+    @Size(max = 255, message = "图片地址不能超过255字符")
     private String imgUrl;
 }

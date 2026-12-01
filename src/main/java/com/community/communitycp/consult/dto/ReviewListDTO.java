@@ -22,11 +22,11 @@ public class ReviewListDTO {
 
     @Schema(description = "页码，从1开始", example = "1")
     @Min(value = 1, message = "页码从1开始")
-    private Integer pageNum = 1;
+    private int pageNum = 1;
 
     @Schema(description = "每页条数，1~50", example = "10")
     @Min(value = 1, message = "每页至少1条")
     @Max(value = 50, message = "每页最多50条")
-    private Integer pageSize = 10;
+    private int pageSize = 10;
 
 }

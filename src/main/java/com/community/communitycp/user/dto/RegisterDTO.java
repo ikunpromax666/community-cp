@@ -18,7 +18,7 @@ public class RegisterDTO {
      * 用户名（4-20位）
      */
     @NotBlank(message = "用户名不能为空")
-    @Size(min = 4, max = 16, message = "用户名长度为4-20位")
+    @Size(min = 4, max = 20, message = "用户名长度为4-20位")
     @Schema(description = "用户名", example = "zhangsan")
     private String username;
 
@@ -26,7 +26,7 @@ public class RegisterDTO {
      * 密码（6-20位）
      */
     @NotBlank(message = "密码不能为空")
-    @Size(min = 6, max = 16, message = "密码长度为6-16位")
+    @Size(min = 6, max = 20, message = "密码长度为6-20位")
     @Schema(description = "密码", example = "123456")
     private String password;
 

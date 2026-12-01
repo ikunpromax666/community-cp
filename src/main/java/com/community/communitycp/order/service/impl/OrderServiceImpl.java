@@ -43,8 +43,10 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
@@ -225,7 +227,7 @@ public class OrderServiceImpl implements OrderService {
         // 2. 补患者、医生、科室名称
         User patient = userMapper.selectById(order.getPatientId());
         User doctorUser = userMapper.selectById(order.getDoctorId());
-        Department dept = departmentMapper.selectById(order.getDeptId());
+        Department dept = departmentMapper.selectByIdIncludeDeleted(order.getDeptId());
 
         // 3. 查问诊表单与处方（均为 1:1，未开处方时 prescription 为 null）
         ConsultForm form = consultFormMapper.selectOne(
@@ -242,7 +244,7 @@ public class OrderServiceImpl implements OrderService {
         vo.setDoctorId(String.valueOf(order.getDoctorId()));
         vo.setDoctorName(doctorUser != null ? doctorUser.getRealName() : null);
         vo.setDeptId(String.valueOf(order.getDeptId()));
-        vo.setDeptName(dept != null ? dept.getName() : null);
+        vo.setDeptName(deptDisplayName(dept));
         vo.setOrderStatus(order.getOrderStatus());
         vo.setOrderStatusName(OrderStatusConstant.getName(order.getOrderStatus()));
         vo.setAmount(order.getAmount());
@@ -292,10 +294,10 @@ public class OrderServiceImpl implements OrderService {
 
         // 2. 收集本页的医生ID、科室ID，各批量查一次，避免逐条查询的 N+1
         List<Long> doctorIds = new ArrayList<>(orders.size());
-        List<Long> deptIds = new ArrayList<>(orders.size());
+        Set<Long> deptIdSet = new LinkedHashSet<>(orders.size());
         for (ConsultationOrder order : orders) {
             doctorIds.add(order.getDoctorId());
-            deptIds.add(order.getDeptId());
+            deptIdSet.add(order.getDeptId());
         }
 
         Map<Long, User> userMap = new HashMap<>();
@@ -307,8 +309,8 @@ public class OrderServiceImpl implements OrderService {
         }
 
         Map<Long, Department> deptMap = new HashMap<>();
-        if (!deptIds.isEmpty()) {
-            List<Department> depts = departmentMapper.selectBatchIds(deptIds);
+        if (!deptIdSet.isEmpty()) {
+            List<Department> depts = departmentMapper.selectBatchIdsIncludeDeleted(deptIdSet);
             for (Department dept : depts) {
                 deptMap.put(dept.getId(), dept);
             }
@@ -324,7 +326,7 @@ public class OrderServiceImpl implements OrderService {
             vo.setOrderId(String.valueOf(order.getId()));
             vo.setOrderNo(order.getOrderNo());
             vo.setDoctorName(doctorUser != null ? doctorUser.getRealName() : null);
-            vo.setDeptName(dept != null ? dept.getName() : null);
+            vo.setDeptName(deptDisplayName(dept));
             vo.setOrderStatus(order.getOrderStatus());
             vo.setOrderStatusName(OrderStatusConstant.getName(order.getOrderStatus()));
             vo.setAmount(order.getAmount());
@@ -394,6 +396,20 @@ public class OrderServiceImpl implements OrderService {
         return ORDER_NO_PREFIX
                 + LocalDateTime.now().format(ORDER_NO_TIME)
                 + String.format("%04d", ThreadLocalRandom.current().nextInt(10000));
+    }
+
+    /**
+     * 科室名展示：已逻辑删除的科室降级为「名称（已下线）」
+     * 逻辑删除只保证数据还在，展示层需要显式处理「已删除」状态
+     */
+    private String deptDisplayName(Department dept) {
+        if (dept == null) {
+            return null;
+        }
+        if (dept.getIsDeleted() != null && dept.getIsDeleted() == 1) {
+            return dept.getName() + "（已下线）";
+        }
+        return dept.getName();
     }
 
     /**

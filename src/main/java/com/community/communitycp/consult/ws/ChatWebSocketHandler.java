@@ -4,6 +4,8 @@ import com.community.communitycp.common.core.BizException;
 import com.community.communitycp.consult.dto.ChatMessageDTO;
 import com.community.communitycp.consult.service.MessageService;
 import com.community.communitycp.consult.vo.ChatPushVO;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -36,6 +38,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
 
     private final ObjectMapper objectMapper;
     private final MessageService messageService;
+    private final Validator validator;
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
@@ -57,6 +60,13 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             dto = objectMapper.readValue(message.getPayload(), ChatMessageDTO.class);
         } catch (Exception e) {
             sendError(session, "消息格式错误");
+            return;
+        }
+
+        // WS 不走 Spring MVC 的参数校验，这里手动触发，让 DTO 上的注解真正生效
+        Set<ConstraintViolation<ChatMessageDTO>> violations = validator.validate(dto);
+        if (!violations.isEmpty()) {
+            sendError(session, violations.iterator().next().getMessage());
             return;
         }
 

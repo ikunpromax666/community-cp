@@ -19,6 +19,13 @@ public class BizException extends RuntimeException {
         this.code = resultCode.getCode();
     }
 
+    /**
+     * 错误码沿用 ResultCode，文案换成更具体的说明（例如参数校验的细节）
+     */
+    public BizException(ResultCode resultCode, String message) {
+        super(message);
+        this.code = resultCode.getCode();
+    }
 
 
     public BizException(String message) {
