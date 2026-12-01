@@ -22,10 +22,17 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.time.format.DateTimeFormatter;
 import java.util.concurrent.TimeUnit;
 
 @Service
 public class UserServiceImpl implements UserService {
+
+    /**
+     * 注册时间输出格式，与前端约定的 yyyy-MM-dd HH:mm:ss 保持一致
+     */
+    private static final DateTimeFormatter DATE_TIME_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final UserMapper userMapper;
     private final JwtUtil JwtUtil;
@@ -122,14 +129,24 @@ public class UserServiceImpl implements UserService {
         if (userId == null) {
             return Result.fail(ResultCode.PARAM_ERROR);
         }
-        //TODO 查询用户role,如果是医生后面再做,先当普通患者返回用户信息
 
         User user = userMapper.selectById(userId);
+        if (user == null) {
+            return Result.fail(ResultCode.USER_NOT_FOUND);
+        }
 
+        // 手写 set，不用 BeanUtils：
+        // BeanUtils 按「名字 + 类型」匹配，createTime 是 LocalDateTime → String，类型不兼容会被静默跳过，
+        // 结果是接口永远不返回注册时间，而且编译期、运行期都不会报任何错
         UserVO userVO = new UserVO();
-        BeanUtils.copyProperties(user, userVO);
-
         userVO.setUserId(user.getId());
+        userVO.setUsername(user.getUsername());
+        userVO.setAvatar(user.getAvatar());
+        userVO.setRole(user.getRole());
+        userVO.setRoleName(roleName(user.getRole()));
+        userVO.setIsAuth(user.getIsAuth());
+        userVO.setCreateTime(user.getCreateTime() == null
+                ? null : user.getCreateTime().format(DATE_TIME_FORMATTER));
 
         //真实姓名脱敏
         if (user.getRealName() != null && user.getRealName().length() > 0) {
@@ -144,8 +161,6 @@ public class UserServiceImpl implements UserService {
         }
         userVO.setPhone(phone);
 
-        userVO.setRoleName(user.getRole() == UserRoleConstant.PATIENT ? "患者" : "医生");
-
         //身份证号脱敏
         String idCard = user.getIdCard();
         if (idCard != null && idCard.length() == 18) {
@@ -154,6 +169,25 @@ public class UserServiceImpl implements UserService {
         userVO.setIdCard(idCard);
 
         return Result.success(userVO);
+    }
+
+    /**
+     * 角色中文名：三种角色都要覆盖，不能用「不是患者就是医生」的二选一
+     */
+    private String roleName(Integer role) {
+        if (role == null) {
+            return null;
+        }
+        switch (role) {
+            case UserRoleConstant.PATIENT:
+                return "患者";
+            case UserRoleConstant.DOCTOR:
+                return "医生";
+            case UserRoleConstant.ADMIN:
+                return "管理员";
+            default:
+                return "未知角色";
+        }
     }
 
     @Override
